@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A.I. Tester - GenAI Test Case Generator</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --border: #334155;
+            --success: #10b981;
+            --error: #ef4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- Header --- */
+        header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(10px);
+        }
+
+        header h1 { font-size: 1.25rem; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem; }
+        .status-badge { font-size: 0.75rem; padding: 0.25rem 0.75rem; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-sub); }
+        .status-badge.online { border-color: var(--success); color: var(--success); }
+        .status-badge.offline { border-color: var(--error); color: var(--error); }
+
+        /* --- Main Layout --- */
+        main {
+            flex: 1;
+            display: flex;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+            height: calc(100vh - 73px);
+        }
+
+        /* --- Left: Chat/Input Area --- */
+        .input-section {
+            width: 400px;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-dark);
+        }
+
+        .chat-container {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        .welcome-text {
+            color: var(--text-sub);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            margin-bottom: 2rem;
+        }
+
+        .input-group {
+            padding: 1.5rem;
+            border-top: 1px solid var(--border);
+            background: var(--bg-card);
+        }
+
+        textarea {
+            width: 100%;
+            height: 120px;
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            resize: none;
+            transition: all 0.2s;
+            margin-bottom: 1rem;
+        }
+
+        textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }
+
+        button {
+            width: 100%;
+            padding: 0.875rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        button:hover { background: var(--primary-hover); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* --- Right: Results Area --- */
+        .results-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #111827;
+            overflow: hidden;
+        }
+
+        .results-header {
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-card);
+        }
+
+        .results-content {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        /* --- Test Case Cards --- */
+        .test-case-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            margin-bottom: 1rem;
+            overflow: hidden;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .tc-header {
+            padding: 1rem 1.5rem;
+            background: rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .tc-id { font-family: monospace; color: var(--text-sub); font-size: 0.85rem; background: rgba(0,0,0,0.2); padding: 0.2rem 0.5rem; border-radius: 4px; }
+        .tc-title { font-weight: 600; color: var(--text-main); }
+
+        .tc-body { padding: 1.5rem; }
+
+        .tc-row { margin-bottom: 1rem; }
+        .tc-label { display: block; color: var(--text-sub); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; font-weight: 600; }
+        .tc-value { color: var(--text-main); font-size: 0.95rem; line-height: 1.6; }
+        
+        ul.tc-steps { padding-left: 1.5rem; color: var(--text-main); }
+        ul.tc-steps li { margin-bottom: 0.25rem; }
+
+        /* --- Loading State --- */
+        .loader { width: 48px; height: 48px; border: 5px solid var(--border); border-bottom-color: var(--primary); border-radius: 50%; display: inline-block; animation: rotation 1s linear infinite; }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .loading-container { display: none; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 1rem; color: var(--text-sub); }
+
+        /* --- Toast Notification --- */
+        #toast {
+            visibility: hidden; min-width: 250px; background-color: var(--bg-card); color: #fff; text-align: center; border-radius: 8px; padding: 16px; position: fixed; z-index: 1; right: 30px; bottom: 30px; font-size: 14px; border: 1px solid var(--border); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>✨ AI Tester <span style="font-weight: 400; color: var(--text-sub); font-size: 0.9rem;">| Local Generator</span></h1>
+    <div id="statusIndicator" class="status-badge">Connecting...</div>
+</header>
+
+<main>
+    <!-- INPUT SECTION -->
+    <section class="input-section">
+        <div class="chat-container">
+            <h2 style="margin-bottom: 1rem;">Requirements</h2>
+            <p class="welcome-text">Describe the feature you want to test. Be specific about inputs, outputs, and any constraints. <br><br>Example: <i>"A login form that accepts email and password. Password must be 8 chars. Lockout after 3 failed attempts."</i></p>
+        </div>
+        <div class="input-group">
+            <textarea id="promptInput" placeholder="Enter feature requirements here..."></textarea>
+            <button id="generateBtn" onclick="generateTestCases()">
+                <span>Generate Test Cases</span>
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            </button>
+        </div>
+    </section>
+
+    <!-- RESULTS SECTION -->
+    <section class="results-section">
+        <div class="results-header">
+            <h3>Generated Test Cases</h3>
+            <button onclick="copyToClipboard()" style="width: auto; padding: 0.5rem 1rem; background: var(--bg-card); border: 1px solid var(--border); font-size: 0.85rem;">Copy JSON</button>
+        </div>
+        
+        <div class="results-content">
+            <div id="loadingState" class="loading-container">
+                <span class="loader"></span>
+                <p>Analyzing requirements & generating scenarios...</p>
+            </div>
+            
+            <div id="resultsContainer">
+                <!-- Test Cases will be injected here -->
+                <div style="text-align: center; color: var(--text-sub); margin-top: 4rem;">
+                    <p>No test cases generated yet.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<div id="toast">Notification</div>
+
+<script>
+    const API_URL = 'http://127.0.0.1:5000';
+
+    // Check Backend Status on Load
+    async function checkStatus() {
+        const indicator = document.getElementById('statusIndicator');
+        try {
+            const res = await fetch(`${API_URL}/status`);
+            if(res.ok) {
+                indicator.textContent = "● System Online";
+                indicator.classList.add('online');
+            } else { throw new Error('Status non-200'); }
+        } catch (e) {
+            indicator.textContent = "● Backend Offline";
+            indicator.classList.add('offline');
+            showToast("Error: Python Backend is not running.");
+        }
+    }
+    checkStatus();
+
+    async function generateTestCases() {
+        const input = document.getElementById('promptInput').value;
+        if (!input || input.length < 5) {
+            showToast("Please enter a valid requirement.");
+            return;
+        }
+
+        // UI State: Loading
+        document.getElementById('generateBtn').disabled = true;
+        document.getElementById('loadingState').style.display = 'flex';
+        document.getElementById('resultsContainer').innerHTML = ''; // Clear previous
+
+        try {
+            const response = await fetch(`${API_URL}/generate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ input: input })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                renderTestCases(result.data);
+            } else {
+                showToast("Generation failed: " + (result.error || result.warning));
+                document.getElementById('resultsContainer').innerHTML = `<p style="color:var(--error)">${result.data_raw || 'Unknown Error'}</p>`;
+            }
+
+        } catch (e) {
+            showToast("Network Error: Is the backend running?");
+            console.error(e);
+        } finally {
+            document.getElementById('generateBtn').disabled = false;
+            document.getElementById('loadingState').style.display = 'none';
+        }
+    }
+
+    function renderTestCases(data) {
+        const container = document.getElementById('resultsContainer');
+        
+        // Handle if data is wrapped in another object or just an array
+        const cases = Array.isArray(data) ? data : (data.test_cases || []);
+
+        if (cases.length === 0) {
+             container.innerHTML = '<p>No structured test cases found in response.</p>';
+             return;
+        }
+
+        container.innerHTML = cases.map(tc => `
+            <div class="test-case-card">
+                <div class="tc-header">
+                    <span class="tc-title">${tc.title || 'Untitled Case'}</span>
+                    <span class="tc-id">${tc.id || 'TC_XX'}</span>
+                </div>
+                <div class="tc-body">
+                    <div class="tc-row">
+                        <span class="tc-label">Preconditions</span>
+                        <div class="tc-value">${tc.preconditions || 'None'}</div>
+                    </div>
+                    <div class="tc-row">
+                        <span class="tc-label">Steps</span>
+                        <ul class="tc-steps">
+                            ${(tc.steps || []).map(step => `<li>${step}</li>`).join('')}
+                        </ul>
+                    </div>
+                    <div class="tc-row">
+                        <span class="tc-label">Expected Result</span>
+                        <div class="tc-value" style="color: var(--success);">${tc.expected_result || 'N/A'}</div>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function showToast(message) {
+        const x = document.getElementById("toast");
+        x.textContent = message;
+        x.className = "show";
+        setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000);
+    }
+    
+    function copyToClipboard() {
+        // Implementation for copying JSON to clipboard
+        showToast("JSON copied to clipboard (Mock)");
+    }
+</script>
+
+</body>
+</html>
